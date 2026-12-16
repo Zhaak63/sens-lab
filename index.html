@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sens Lab Apex</title>
+<meta name="claude:search" content="Aim trainer 3D dans le navigateur pour trouver sa sensibilité de souris dans Apex Legends. On suit un mannequin qui strafe puis on enchaîne des flicks, à cinq sensibilités testées à l'aveugle, et la page calcule la valeur à mettre en jeu avec une courbe de score. Claude peut commenter les résultats. Façon stand de tir, proche de Kovaak's ou Aim Lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Teko:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14161a;--panel:rgba(17,19,23,.94);--line:#2d323b;--ink:#f2efe9;--mute:#a0a7b1;--red:#e8412c;--steel:#86aecb;--ok:#62c48e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Teko,Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0}
+p{margin:0}
+button{font:600 16px Barlow,system-ui,sans-serif;cursor:pointer;border:0;border-radius:6px;min-height:44px;padding:0 18px;background:#2a2f37;color:var(--ink)}
+button:hover{filter:brightness(1.15)}button.go{background:var(--red);color:#fff}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--steel);outline-offset:2px}
+input,select{font:16px Barlow,system-ui,sans-serif;background:#0d0f12;color:var(--ink);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 12px;width:100%}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.hide{display:none!important}.note{font-size:14px;color:var(--mute)}
+pre,.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;background:#a9b8c2}
+#cv{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;user-select:none}
+#bar{position:absolute;left:0;top:0;height:4px;width:0;background:var(--red)}
+#top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:16px;align-items:baseline;white-space:nowrap;font:500 24px/1 Teko,sans-serif;background:rgba(12,14,17,.62);padding:8px 16px 4px;border-radius:6px}
+#top b{color:var(--red);font-weight:600}
+#xh{position:absolute;left:50%;top:50%}
+#xh i{position:absolute;background:#f4fff6;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#xh .h{width:7px;height:2px;top:-1px}#xh .l{left:-11px}#xh .r{left:4px}
+#xh .v{width:2px;height:7px;left:-1px}#xh .u{top:-11px}#xh .d{top:4px}
+#xh .c{width:2px;height:2px;left:-1px;top:-1px}
+#hm{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;opacity:0;transition:opacity .18s}
+#hm.on{opacity:1;transition:none}
+#big{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%);font:600 110px/1 Teko,sans-serif;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55)}
+#sub{position:absolute;left:50%;top:calc(32% + 70px);transform:translateX(-50%);font:500 28px/1.1 Teko,sans-serif;color:#fff;text-align:center;width:min(90vw,760px);text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#fps{position:absolute;right:12px;bottom:10px;font:500 14px Barlow,sans-serif;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000}
+</style>
+<div id="stage"><canvas id="cv"></canvas></div>
+<div id="hud" class="hide">
+  <div id="bar"></div>
+  <div id="top"><span id="hB">Bloc</span><b id="hS">Sens</b><span id="hT">Tracking</span><span id="hC"></span></div>
+  <div id="xh"><i class="h l"></i><i class="h r"></i><i class="v u"></i><i class="v d"></i><i class="c"></i></div>
+  <svg id="hm" viewBox="0 0 30 30"><path d="M4 4l7 7M26 4l-7 7M4 26l7-7M26 26l-7-7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
+  <div id="big"></div><div id="sub"></div>
+  <div id="fps"></div>
+</div>
+
+<style>
+#setup{position:fixed;left:clamp(12px,4vw,56px);top:50%;transform:translateY(-50%);width:min(450px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;display:grid;gap:16px}
+#setup h1{font-size:56px}
+.tag{color:#d3d6db;font-size:17px}
+.how{margin:0;padding-left:18px;font-size:15px;color:#d3d6db;display:grid;gap:4px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.calc{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;font:600 26px/1 Teko,sans-serif;color:var(--steel)}
+.calc small{font:400 14px Barlow,sans-serif;color:var(--mute)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1 1 auto}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;color:#d3d6db}.chk input{width:20px;min-height:20px;accent-color:var(--red)}
+#rawS{font-size:14px}
+#hist h3{font-size:24px;margin-bottom:4px}
+#histList{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px;color:var(--mute)}
+#histList b{font:600 20px/1 Teko,sans-serif;color:var(--ink);margin-right:8px}
+claude-share{--claude-background:#2a2f37;--claude-color:#f2efe9;--claude-radius:6px;--claude-height:44px;--claude-font-family:Barlow,system-ui,sans-serif}
+#touch{display:none;background:#3a1a16;border-radius:6px;padding:10px 12px;font-size:15px}
+@media (pointer:coarse){#touch{display:block}}
+</style>
+<section id="setup">
+  <h1>Sens Lab</h1>
+  <p class="tag">Trouve ta sensibilité Apex en tirant, pas en devinant.</p>
+  <ul class="how">
+    <li>Tu suis un mannequin qui strafe, puis tu enchaînes des flicks.</li>
+    <li>Cinq sensibilités mystère, dans un ordre aléatoire.</li>
+    <li>La page trace ta courbe de score et te donne la valeur à mettre en jeu.</li>
+  </ul>
+  <p id="touch">Il faut un PC avec une souris : ouvre cette page sur ton ordinateur.</p>
+  <div class="g2">
+    <label>DPI de ta souris<input id="iDpi" type="number" min="100" max="32000" step="50" inputmode="numeric"></label>
+    <label>Sens Apex actuelle<input id="iSens" type="number" min="0.1" max="10" step="0.05" inputmode="decimal"></label>
+    <label>FOV dans Apex<input id="iFov" type="number" min="70" max="110" step="1" inputmode="numeric"></label>
+    <label>Mode<select id="iMode">
+      <option value="quick">Rapide · ~3 min</option>
+      <option value="precise">Précis · ~6 min</option>
+      <option value="refine">Affiner · ~6 min</option>
+    </select></label>
+  </div>
+  <div class="calc"><span id="cCm">–</span><small>cm/360</small><span id="cEd">–</span><small>eDPI</small></div>
+  <p class="note" id="modeNote"></p>
+  <label class="chk"><input id="iFs" type="checkbox" checked>Passer en plein écran au lancement</label>
+  <div class="row"><button id="bGo" class="go">Lancer le test</button><button id="bCal">Calibrer avec une règle</button></div>
+  <div class="row"><button id="bInst" class="hide">Installer sur le bureau</button><claude-share></claude-share></div>
+  <p class="note">Dans Apex, garde l'accélération souris désactivée. Ferme les jeux et onglets lourds, prends ton tapis habituel. Échap met en pause.</p>
+  <p class="note" id="rawS"></p>
+  <div id="hist" class="hide"><h3>Tes derniers tests</h3><ul id="histList"></ul></div>
+</section>
+
+<style>
+.card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(480px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px;display:grid;gap:14px}
+.card h2{font-size:42px}
+.card p{color:#d3d6db}
+.err{color:#ff9b8c!important;font-size:15px}
+#calOut{font:500 22px/1.2 Teko,sans-serif;color:var(--steel)}
+</style>
+<section id="card" class="card hide" role="dialog" aria-labelledby="cT">
+  <h2 id="cT">Prêt ?</h2>
+  <p id="cX"></p>
+  <p id="cErr" class="err"></p>
+  <div class="row"><button id="cGo" class="go">Clique pour commencer</button><button id="cFs">Plein écran</button><button id="cQ">Quitter</button></div>
+</section>
+<section id="cal" class="card hide" role="dialog" aria-labelledby="calT">
+  <h2 id="calT">Calibration</h2>
+  <p>Selon le navigateur et la mise à l'échelle de Windows, un mouvement de souris ne vaut pas toujours la même chose qu'en jeu. On le mesure avec une règle (ou le bord d'un tapis dont tu connais la taille).</p>
+  <label>Distance parcourue (cm)<input id="calCm" type="number" min="3" max="60" step="0.5" value="15"></label>
+  <p id="calMsg">Pose la souris contre la règle, clique sur Mesurer, puis déplace-la vers la droite de la distance indiquée et clique.</p>
+  <p id="calOut"></p>
+  <div class="row"><button id="calGo" class="go">Mesurer</button><button id="calApply" disabled>Appliquer</button><button id="calReset">Remettre à 1</button><button id="calX">Fermer</button></div>
+</section>
+
+<style>
+#res{position:fixed;inset:0;overflow:auto;background:var(--bg)}
+#res .wrap{max-width:1140px;margin:0 auto;padding:28px clamp(16px,4vw,40px) 64px;display:grid;gap:30px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px 40px;align-items:end;padding-bottom:26px;border-bottom:1px solid var(--line)}
+@media(max-width:780px){.hero{grid-template-columns:1fr}}
+.kick{color:var(--mute);font-size:15px}
+#rSens{font:600 clamp(110px,17vw,190px)/.82 Teko,sans-serif;color:#fff;margin-top:8px}
+#rLbl{font:500 26px/1.1 Teko,sans-serif;margin-top:6px}
+.facts{display:grid;gap:10px}
+.facts p{color:#d3d6db}
+#rLine{font:500 24px/1.15 Teko,sans-serif;color:var(--steel)}
+#rConf b{color:var(--ink)}
+#res h3{font-size:28px;margin-bottom:10px}
+#chart{width:100%;display:block}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}
+@media(max-width:780px){.two{grid-template-columns:1fr}}
+.bars{display:grid;gap:8px}
+.br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.br span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.br i{display:block;height:14px;border-radius:3px;background:#56606c}
+.br.best i{background:var(--red)}.br.best{color:#fff;font-weight:600}
+#diag{margin:0;padding-left:20px;display:grid;gap:8px;max-width:75ch}
+.claude{background:#1b1e23;border:1px solid var(--line);border-radius:10px;padding:20px;display:grid;gap:12px}
+#cOut{white-space:pre-wrap;max-width:75ch;color:#e3e1dc}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mute);font-size:14px}
+summary{cursor:pointer;font:600 24px Teko,sans-serif}
+</style>
+<section id="res" class="hide">
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <p class="kick" id="rKick">Résultat du test</p>
+        <div id="rSens">–</div>
+        <p id="rLbl">à mettre dans Apex · Sensibilité de la souris</p>
+      </div>
+      <div class="facts">
+        <p id="rLine"></p>
+        <p id="rConf"></p>
+        <p id="rRound" class="note"></p>
+        <div class="row"><button id="bAdopt" class="go">Je l'ai mise dans Apex</button><button id="bRef">Affiner autour</button><button id="bNew">Retour</button><button id="bCopy">Copier les résultats</button></div>
+        <p id="copyMsg" class="note"></p>
+      </div>
+    </div>
+    <div>
+      <h3>Ton score selon la sensibilité</h3>
+      <svg id="chart" height="320" role="img" aria-label="Score combiné en fonction de la sensibilité"></svg>
+      <p class="note">Points gris : chaque bloc. Points blancs : moyenne par sensibilité. Courbe : tendance ajustée (60 % tracking, 40 % flicks). Bande verte : zone où tu restes proche de ton meilleur niveau.</p>
+    </div>
+    <div class="two">
+      <div><h3>Tracking · temps sur la cible</h3><div id="barsT" class="bars"></div></div>
+      <div><h3>Flicks · temps de mouvement par kill</h3><div id="barsF" class="bars"></div></div>
+    </div>
+    <div><h3>Ce que disent tes données</h3><ul id="diag"></ul></div>
+    <div class="claude" id="cBox">
+      <h3>L'avis de Claude</h3>
+      <p id="cOut">Claude peut lire tous tes chiffres et te dire quoi en retenir : la valeur à garder, ce qui cloche dans ton aim, et la suite.</p>
+      <div class="row"><button id="bClaude">Demander l'avis de Claude</button></div>
+    </div>
+    <details><summary>Détail par sensibilité</summary>
+      <div class="scroll"><table id="tbl" class="stack"><thead><tr><th>Sens</th><th>Sur cible</th><th>Erreur moy.</th><th>Avance / retard</th><th>Tremblement</th><th>Flick</th><th>Précision</th><th>Overshoot</th><th>Undershoot</th></tr></thead><tbody></tbody></table></div>
+    </details>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const D2R=Math.PI/180,YAW=0.022,EYE=[0,1.55,0];
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
+const sdev=a=>{const m=mean(a);return Math.sqrt(mean(a.map(x=>(x-m)**2)))};
+const median=a=>{const b=a.slice().sort((x,y)=>x-y),n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):null};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const wrap=a=>{a=(a+Math.PI)%(2*Math.PI);if(a<0)a+=2*Math.PI;return a-Math.PI};
+const cm360=(s,dpi)=>360/(YAW*s*dpi)*2.54;
+const nf=(v,d=1)=>Number(v).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sv=v=>Number(v).toFixed(2);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rd=(v,d)=>v==null||!isFinite(v)?null:+Number(v).toFixed(d);
+
+// ANALYSIS-START
+function trackMetrics(tr){
+  const s=tr&&tr.s;if(!s||s.length<30)return null;
+  let tot=0,onT=0,err=0,ld=0,ldT=0;
+  for(let i=1;i<s.length;i++){
+    const dt=s[i][0]-s[i-1][0];if(dt<=0||dt>0.1)continue;
+    tot+=dt;onT+=s[i][4]*dt;err+=Math.abs(s[i][1])*dt;
+    const w=(s[i][3]-s[i-1][3])/dt;
+    if(Math.abs(w)>4){ld+=s[i][1]*Math.sign(w)*dt;ldT+=dt}
+  }
+  if(tot<1)return null;
+  const T0=s[0][0],T1=s[s.length-1][0],N=Math.floor((T1-T0)*100),e=new Float64Array(N);
+  let j=0;
+  for(let k=0;k<N;k++){const t=T0+k/100;while(j<s.length-2&&s[j+1][0]<=t)j++;const a=s[j],b=s[j+1],f=b[0]>a[0]?clamp((t-a[0])/(b[0]-a[0]),0,1):0;e[k]=a[1]+(b[1]-a[1])*f}
+  const v=[];for(let k=1;k<N;k++)v.push((e[k]-e[k-1])*100);
+  let hp=0,hn=0;
+  for(let k=4;k<v.length-4;k++){let m=0;for(let q=-4;q<=4;q++)m+=v[k+q];hp+=(v[k]-m/9)**2;hn++}
+  let rc=0,ov=0,rn=0;
+  for(const r of tr.rev||[]){
+    if(r.t<T0+0.05||r.t>T1-1)continue;
+    let pk=0,done=null,ins=null;
+    for(const x of s){
+      if(x[0]<r.t)continue;if(x[0]>r.t+1)break;
+      if(x[0]<=r.t+0.6)pk=Math.max(pk,x[1]*r.dir);
+      if(x[0]>=r.t+0.05){if(Math.abs(x[1])<=x[5]){if(ins===null)ins=x[0];if(x[0]-ins>=0.12){done=ins;break}}else ins=null}
+    }
+    rc+=done===null?1:done-r.t;ov+=pk;rn++;
+  }
+  return {on:onT/tot,err:err/tot,lead:ldT?ld/ldT:0,jit:Math.sqrt(hp/Math.max(1,hn)),rec:rn?rc/rn:null,ovr:rn?ov/rn:null,nrev:rn};
+}
+function flickOne(f){
+  if(!f||f.to||!f.path||f.path.length<2)return null;
+  const p=f.path,y0=p[0][1],p0=p[0][2],nx=f.ty-y0,ny=f.tp-p0,dist=Math.hypot(nx,ny);
+  if(dist<5*D2R)return null;
+  const ux=nx/dist,uy=ny/dist,step=8,pr=[];let j=0;
+  for(let t=0;t<=f.tHit;t+=step){while(j<p.length-1&&p[j+1][0]<=t)j++;pr.push(((p[j][1]-y0)*ux+(p[j][2]-p0)*uy)/dist)}
+  const n=pr.length;if(n<5)return null;
+  const vel=new Float64Array(n),sm=new Float64Array(n);
+  for(let k=1;k<n-1;k++)vel[k]=(pr[k+1]-pr[k-1])/(2*step/1000);
+  for(let k=0;k<n;k++){let a=0,c=0;for(let q=-1;q<=1;q++)if(k+q>=0&&k+q<n){a+=vel[k+q];c++}sm[k]=a/c}
+  const on=pr.findIndex(x=>x>0.05);if(on<0)return null;
+  let pk=on,pv=0;
+  for(let k=on;k<n;k++){if(sm[k]>pv){pv=sm[k];pk=k}if(pr[k]>=0.85||(k-on)*step>450)break}
+  while(pk+1<n&&sm[pk+1]>pv){pk++;pv=sm[pk]}
+  if(pv<=0)return null;
+  let end=n-1;for(let k=pk+1;k<n;k++)if(sm[k]<0.12*pv){end=k;break}
+  const gain=pr[end],hwN=f.hw/dist;
+  let corr=0,low=false;for(let k=end;k<n;k++){const a=Math.abs(sm[k]);if(low&&a>0.25*pv){corr++;low=false}else if(!low&&a<0.1*pv)low=true}
+  return {mt:(f.tHit-on*step)/1000,rt:on*step/1000,gain,over:gain>1+hwN,under:gain<1-hwN,corr};
+}
+function flickBlock(arr){
+  if(!arr||!arr.length)return null;
+  const ms=arr.map(flickOne);
+  const hits=arr.filter(f=>!f.to).length,to=arr.length-hits,miss=arr.reduce((s,f)=>s+(f.miss||0),0);
+  let tt=0;arr.forEach((f,i)=>{tt+=f.to?4:(ms[i]?ms[i].mt:f.tHit/1000)});
+  const g=ms.filter(Boolean);
+  return {n:arr.length,hits,miss,to,mt:median(g.map(m=>m.mt)),rt:median(g.map(m=>m.rt)),acc:hits+miss?hits/(hits+miss):0,
+    gain:g.length?mean(g.map(m=>m.gain)):null,over:g.length?mean(g.map(m=>m.over?1:0)):null,under:g.length?mean(g.map(m=>m.under?1:0)):null,
+    corr:g.length?mean(g.map(m=>m.corr)):null,F:hits/Math.max(0.5,tt+0.35*miss+1*to)};
+}
+function quadFit(xs,ys){
+  if(new Set(xs).size<3)return null;
+  const s=[0,0,0,0,0],t=[0,0,0];
+  xs.forEach((x,i)=>{let p=1;for(let k=0;k<5;k++){s[k]+=p;p*=x}t[0]+=ys[i];t[1]+=x*ys[i];t[2]+=x*x*ys[i]});
+  const M=[[s[0],s[1],s[2],t[0]],[s[1],s[2],s[3],t[1]],[s[2],s[3],s[4],t[2]]];
+  for(let c=0;c<3;c++){let p=c;for(let r=c+1;r<3;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];if(Math.abs(M[c][c])<1e-12)return null;for(let r=0;r<3;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let k=c;k<4;k++)M[r][k]-=f*M[c][k]}}
+  const a=M[0][3]/M[0][0],b=M[1][3]/M[1][1],c=M[2][3]/M[2][2],my=mean(ys);
+  let ss=0,st=0;xs.forEach((x,i)=>{ss+=(ys[i]-(a+b*x+c*x*x))**2;st+=(ys[i]-my)**2});
+  return {a,b,c,r2:st>0?1-ss/st:0};
+}
+function analyze(blocks,base,cur){
+  const ok=blocks.filter(b=>b.track&&b.flick&&b.flick.hits>0);
+  const ms=[...new Set(ok.map(b=>b.m))].sort((a,b)=>a-b);
+  if(ms.length<3)return {error:"Pas assez de blocs valides pour conclure. Relance un test complet en restant concentré jusqu'au bout."};
+  const zs=a=>{const m=mean(a),d=sdev(a)||1;return a.map(x=>(x-m)/d)};
+  const zt=zs(ok.map(b=>b.track.on)),zf=zs(ok.map(b=>b.flick.F));
+  const pts=ok.map((b,i)=>({x:Math.log2(b.m),c:0.6*zt[i]+0.4*zf[i],m:b.m}));
+  const levels=ms.map(m=>{
+    const bs=ok.filter(b=>b.m===m),P=pts.filter(p=>p.m===m);
+    const av=f=>{const v=bs.map(f).filter(x=>x!=null&&isFinite(x));return v.length?mean(v):null};
+    return {m,x:Math.log2(m),sens:bs[0].sens,label:bs[0].label,n:bs.length,c:mean(P.map(p=>p.c)),
+      on:av(b=>b.track.on),err:av(b=>b.track.err),lead:av(b=>b.track.lead),jit:av(b=>b.track.jit),rec:av(b=>b.track.rec),ovr:av(b=>b.track.ovr),
+      F:av(b=>b.flick.F),mt:av(b=>b.flick.mt),acc:av(b=>b.flick.acc),gain:av(b=>b.flick.gain),over:av(b=>b.flick.over),under:av(b=>b.flick.under),corr:av(b=>b.flick.corr)};
+  });
+  const fit=quadFit(pts.map(p=>p.x),pts.map(p=>p.c));
+  const xmin=levels[0].x,xmax=levels[levels.length-1].x;
+  const best=levels.reduce((a,l)=>l.c>a.c?l:a);
+  const peak=!!fit&&fit.c<-0.05;
+  let xo,edge=false;
+  if(peak){xo=-fit.b/(2*fit.c);if(xo<xmin-0.01||xo>xmax+0.01){edge=true;xo=clamp(xo,xmin-0.2,xmax+0.2)}}
+  else{xo=best.x;edge=best===levels[0]||best===levels[levels.length-1]}
+  const r2=fit?fit.r2:0;
+  const conf=peak&&!edge&&r2>=0.45?'haute':peak&&r2>=0.2?'moyenne':'faible';
+  const k={haute:1,moyenne:0.8,faible:0.5}[conf];
+  const mult=2**(xo*k),sens=base*mult;
+  let zone=null;
+  if(peak){const f=x=>fit.a+fit.b*x+fit.c*x*x,top=f(clamp(xo,xmin,xmax));let lo=null,hi=null;for(let x=xmin;x<=xmax+1e-9;x+=0.005)if(f(x)>=top-0.35){if(lo===null)lo=x;hi=x}if(lo!==null&&hi>lo)zone=[base*2**lo,base*2**hi]}
+  const pkOf=q=>q&&q.c<0?base*2**clamp(-q.b/(2*q.c),xmin-0.2,xmax+0.2):null;
+  const tP=pkOf(quadFit(levels.map(l=>l.x),levels.map(l=>l.on)));
+  const fP=pkOf(quadFit(levels.map(l=>l.x),levels.map(l=>l.F)));
+  return {levels,pts:pts.map(p=>({x:p.x,c:p.c})),fit,xo,edge,conf,r2,mult,sens,base,cur,zone,trackPeak:tP,flickPeak:fP};
+}
+function diagnose(A,meta){
+  const L=A.levels,out=[];
+  const near=s=>L.reduce((a,l)=>Math.abs(Math.log(l.sens/s))<Math.abs(Math.log(a.sens/s))?l:a);
+  const atRec=near(A.sens),atCur=near(A.cur);
+  const d=A.sens/A.cur-1;
+  if(Math.abs(d)<0.05)out.push(`Ta sens actuelle (${sv(A.cur)}) est déjà dans ta bonne zone : pas besoin de tout changer.`);
+  else if(d<0)out.push(`Tu es sans doute un peu trop haut : la courbe pointe ${nf(Math.abs(d)*100,0)} % plus bas que ta sens actuelle.`);
+  else out.push(`Tu es sans doute un peu trop bas : la courbe pointe ${nf(d*100,0)} % plus haut que ta sens actuelle.`);
+  if(A.trackPeak&&A.flickPeak){const r=A.flickPeak/A.trackPeak;
+    if(r>1.1)out.push(`Ton tracking préfère une sens plus basse (≈${sv(A.trackPeak)}) que tes flicks (≈${sv(A.flickPeak)}). C'est classique : le tracking compte pour 60 % parce que c'est lui qui gagne les fights dans Apex.`);
+    else if(r<0.9)out.push(`Cas moins courant : tes flicks marchent mieux plus bas (≈${sv(A.flickPeak)}) que ton tracking (≈${sv(A.trackPeak)}). Ton contrôle fin est bon, c'est la vitesse de suivi qui demande de la sens.`);
+    else out.push(`Tracking et flicks culminent au même endroit (≈${sv((A.trackPeak+A.flickPeak)/2)}) : le résultat est cohérent.`)}
+  const lo=L[0],hi=L[L.length-1];
+  if(lo.jit&&hi.jit&&hi.jit>lo.jit*1.25)out.push(`À la sens la plus haute (${sv(hi.sens)}), ton viseur tremble ${nf((hi.jit/lo.jit-1)*100,0)} % de plus qu'à la plus basse (${sv(lo.sens)}) : c'est ce qui limite ta sens par le haut.`);
+  if(atRec.lead!=null){
+    if(atRec.lead<-0.35)out.push(`Même près de la bonne sens, tu suis le mannequin avec un léger retard (≈${nf(Math.abs(atRec.lead),1)}°). Anticipe un peu plus ses changements de direction.`);
+    else if(atRec.lead>0.35)out.push(`Tu as tendance à passer devant la cible en tracking (≈${nf(atRec.lead,1)}° d'avance) : relâche un peu la pression sur les strafes.`);
+  }
+  if(atCur.gain!=null){
+    if(atCur.gain>1.08)out.push(`Sur tes flicks à ta sens actuelle, ton premier geste dépasse la cible (${nf((atCur.gain-1)*100,0)} % trop loin en moyenne) : signe d'une sens un peu haute ou d'un geste trop brusque.`);
+    else if(atCur.gain<0.88)out.push(`Sur tes flicks à ta sens actuelle, ton premier geste s'arrête avant la cible (${nf((1-atCur.gain)*100,0)} % trop court) puis tu corriges : signe d'une sens un peu basse ou d'un flick trop prudent.`);
+  }
+  if(A.edge)out.push(`Ton meilleur score est en bord de plage testée : lance le mode Affiner pour explorer au-delà.`);
+  if(A.conf==='faible')out.push(`Les écarts entre sensibilités sont faibles ou bruités : refais un test en mode Précis à un autre moment pour confirmer.`);
+  if(meta&&meta.raw===false)out.push(`Raw input indisponible dans ce navigateur : désactive « Améliorer la précision du pointeur » dans Windows et garde la vitesse du pointeur à 6/11, sinon les mesures sont faussées. Chrome ou Edge donnent le raw input.`);
+  if(meta&&meta.fps&&meta.fps<90)out.push(`La page tournait à environ ${Math.round(meta.fps)} images/s. Si ton écran n'est pas en 60 ou 75 Hz, c'est trop bas : ouvre la page en grand (onglet Chrome ou appli de bureau) et passe ta souris en 1000 Hz pendant le test, le polling à 8000 Hz fait saccader les navigateurs.`);
+  return out;
+}
+// ANALYSIS-END
+
+const S={dpi:800,sens:1.26,fov:104,mode:'precise',calib:1,center:null};
+try{Object.assign(S,JSON.parse(localStorage.getItem('senslab')||'{}'))}catch(e){}
+const saveS=()=>{try{localStorage.setItem('senslab',JSON.stringify(S))}catch(e){}};
+const G={phase:'idle',seq:[],i:0,blocks:[],cur:null,A:null,meta:null,fN:0,fT:0};
+const LV={quick:{m:[0.7,0.84,1,1.19,1.42],p:1},precise:{m:[0.7,0.84,1,1.19,1.42],p:2},refine:{m:[0.88,0.94,1,1.06,1.13],p:2}};
+const TRACK_S=15,ADAPT_S=2,FLICKS=10;
+let yaw=0,pitch=0,rpc=0,skip=0,locked=false,raw=null,AC=null,db=null,sample=null;
+
+const cv=$('cv');
+if(!window.THREE){$('rawS').textContent="Le moteur 3D n'a pas pu se charger. Recharge la page.";$('bGo').disabled=true}
+const R=window.THREE?new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'}):null;
+const scene=R?new THREE.Scene():null,cam=R?new THREE.PerspectiveCamera(80,1,0.05,600):null;
+let trk,flk,plat,idle=[];
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeDummy(){
+  const g=new THREE.Group(),mat=new THREE.MeshLambertMaterial({color:0xe8412c}),dark=new THREE.MeshLambertMaterial({color:0x2b3038});
+  const legs=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.2,0.78,14),dark);legs.position.y=0.39;
+  const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.33,0.29,0.66,18),mat);torso.position.y=1.08;
+  const sh=new THREE.Mesh(new THREE.SphereGeometry(0.33,18,10),mat);sh.position.y=1.41;sh.scale.y=0.42;
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.12,10),dark);neck.position.y=1.5;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.19,18,14),mat);head.position.y=1.64;
+  g.add(legs,torso,sh,neck,head);g.userData.mat=mat;scene.add(g);return g;
+}
+function buildScene(){
+  const SKY=0xa9b8c2;scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,70,260);
+  cam.rotation.order='YXZ';cam.position.set(...EYE);
+  scene.add(new THREE.HemisphereLight(0xdfe7ee,0x5e4e3c,0.72));
+  const sun=new THREE.DirectionalLight(0xfff0d8,0.55);sun.position.set(40,70,25);scene.add(sun);
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#a8957a';x.fillRect(0,0,256,256);
+  const r=mulberry(3);for(let i=0;i<2200;i++){x.fillStyle=`rgba(${r()<.5?70:250},${r()<.5?55:235},${r()<.5?35:200},${r()*.07})`;x.fillRect(r()*256,r()*256,2,2)}
+  x.strokeStyle='rgba(72,56,38,.42)';x.lineWidth=3;x.strokeRect(0,0,256,256);
+  x.strokeStyle='rgba(72,56,38,.16)';x.lineWidth=1.5;x.beginPath();x.moveTo(128,0);x.lineTo(128,256);x.moveTo(0,128);x.lineTo(256,128);x.stroke();
+  const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(125,125);tex.anisotropy=R.capabilities.getMaxAnisotropy();
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshLambertMaterial({map:tex}));ground.rotation.x=-Math.PI/2;scene.add(ground);
+  const mats=[0x5d6670,0x8a7558,0x434e57,0x9b4c38,0x6f7a63].map(c=>new THREE.MeshLambertMaterial({color:c}));
+  const rr=mulberry(11);
+  for(let i=0;i<90;i++){const a=rr()*Math.PI*2,d=30+rr()*90,far=d>75;const w=2+rr()*7,h=far?4+rr()*18:1+rr()*4,dp=2+rr()*7;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,dp),mats[i%5]);m.position.set(Math.sin(a)*d,h/2,Math.cos(a)*d);m.rotation.y=rr()*3;scene.add(m)}
+  for(let i=0;i<14;i++){const a=i/14*Math.PI*2+rr()*.2,d=200+rr()*60,h=30+rr()*50;
+    const m=new THREE.Mesh(new THREE.ConeGeometry(40+rr()*30,h,6),new THREE.MeshLambertMaterial({color:0x8d8f8a}));m.position.set(Math.sin(a)*d,h/2-2,Math.cos(a)*d);scene.add(m)}
+  plat=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({color:0x3d4650}));plat.visible=false;scene.add(plat);
+  trk=makeDummy();flk=makeDummy();trk.visible=flk.visible=false;
+  for(let i=0;i<3;i++)idle.push(makeDummy());
+}
+if(R){R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));buildScene()}
+function applyFov(){if(!cam)return;cam.fov=2*Math.atan(Math.tan(clamp(S.fov,70,110)*D2R/2)*0.75)/D2R;cam.aspect=innerWidth/Math.max(1,innerHeight);cam.updateProjectionMatrix()}
+function size(){if(!R)return;R.setSize(innerWidth,innerHeight,false);applyFov();G.dirty=true}
+addEventListener('resize',size);
+
+const dir=(y,p)=>{const c=Math.cos(p);return[-Math.sin(y)*c,Math.sin(p),-Math.cos(y)*c]};
+function segRay(o,d,a,b){
+  const v=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[o[0]-a[0],o[1]-a[1],o[2]-a[2]];
+  const B=d[0]*v[0]+d[1]*v[1]+d[2]*v[2],C=v[0]*v[0]+v[1]*v[1]+v[2]*v[2],Dd=d[0]*w[0]+d[1]*w[1]+d[2]*w[2],E=v[0]*w[0]+v[1]*w[1]+v[2]*w[2];
+  const den=C-B*B;let t=den>1e-9?(E-Dd*B)/den:0;t=clamp(t,0,1);let s=Math.max(0,t*B-Dd);t=clamp((E+s*B)/C,0,1);s=Math.max(0,t*B-Dd);
+  const x=w[0]+s*d[0]-t*v[0],y=w[1]+s*d[1]-t*v[1],z=w[2]+s*d[2]-t*v[2];return Math.sqrt(x*x+y*y+z*z);
+}
+function hits(px,py,pz,o,d){
+  if(segRay(o,d,[px,py+0.12,pz],[px,py+1.42,pz])<=0.31)return true;
+  const w=[px-o[0],py+1.64-o[1],pz-o[2]],t=w[0]*d[0]+w[1]*d[1]+w[2]*d[2];if(t<0)return false;
+  const a=w[0]-t*d[0],b=w[1]-t*d[1],c=w[2]-t*d[2];return a*a+b*b+c*c<=0.04;
+}
+
+function beep(f,dur,vol){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+dur);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+dur+0.02)}catch(e){}}
+let hmT=0;function hitmark(){$('hm').classList.add('on');clearTimeout(hmT);hmT=setTimeout(()=>$('hm').classList.remove('on'),60)}
+
+async function lock(){
+  if(document.pointerLockElement===cv)return true;
+  try{const p=cv.requestPointerLock({unadjustedMovement:true});if(p&&p.then){await p;raw=true}else raw=false;return true}
+  catch(e){try{const p=cv.requestPointerLock();if(p&&p.then)await p;raw=false;return true}catch(e2){return false}}
+}
+function showRaw(){$('rawS').textContent=raw===true?'Raw input actif : la page lit ta souris comme Apex, sans accélération Windows.':raw===false?'Raw input non disponible ici : désactive « Améliorer la précision du pointeur » dans Windows (vitesse 6/11) pour des mesures justes.':''}
+
+const TR={x:0,vx:0,want:0,tn:0,ls:0,y:0,vy:0,jn:0,t:0,ph:0,D:15};
+function trackReset(){Object.assign(TR,{x:0,vx:0,want:(Math.random()<.5?-1:1)*rand(3,6.5),tn:rand(.3,.9),ls:0,y:0,vy:0,jn:rand(2,5),t:0,ph:Math.random()*6.28,D:15});TR.D=15+6*Math.sin(TR.ph)}
+function trackStep(dt,el){
+  TR.tn-=dt;
+  if(TR.tn<=0){
+    if(Math.random()<.12){TR.want=0;TR.tn=rand(.12,.3)}
+    else{const s=TR.want===0?(Math.random()<.5?-1:1):(Math.random()<.82?-Math.sign(TR.want):Math.sign(TR.want));TR.want=s*rand(3,6.5);TR.tn=rand(.22,.95)}
+  }
+  if(TR.x>7&&TR.want>0)TR.want=-rand(3,6.5);if(TR.x<-7&&TR.want<0)TR.want=rand(3,6.5);
+  const dv=TR.want-TR.vx;TR.vx+=Math.sign(dv)*Math.min(Math.abs(dv),38*dt);TR.x+=TR.vx*dt;
+  const sg=Math.sign(TR.vx);if(sg!==0&&TR.ls!==0&&sg!==TR.ls)G.cur.tr.rev.push({t:el,dir:-TR.ls});if(sg!==0)TR.ls=sg;
+  TR.jn-=dt;if(TR.jn<=0&&TR.y===0){TR.vy=5;TR.jn=rand(2.5,6)}
+  if(TR.y>0||TR.vy>0){TR.vy-=14*dt;TR.y=Math.max(0,TR.y+TR.vy*dt);if(TR.y===0)TR.vy=0}
+  TR.t+=dt;TR.D=15+6*Math.sin(TR.t*.33+TR.ph);
+}
+let FL={};
+function spawn(now){
+  const half=Math.atan(Math.tan(cam.fov*D2R/2)*cam.aspect)/D2R,mx=clamp(half-7,20,70);
+  const off=(Math.random()<.5?-1:1)*rand(8,mx)*D2R,D=rand(11,24),ya=yaw+off,hs=[0,0,0,1.8,3.6],y=hs[Math.floor(Math.random()*hs.length)];
+  const x=-Math.sin(ya)*D,z=-Math.cos(ya)*D;
+  Object.assign(FL,{tgt:{x,y,z},D,ty:ya,tp:Math.atan2(y+1.1-EYE[1],D),spawn:now,path:[[0,yaw,pitch]],miss:0});
+  flk.position.set(x,y,z);flk.visible=true;
+  if(y>0){plat.scale.set(1.8,y,1.8);plat.position.set(x,y/2,z);plat.visible=true}else plat.visible=false;
+}
+function flickDone(now,to){
+  G.cur.fl.push({path:FL.path,ty:FL.ty,tp:FL.tp,tHit:now-FL.spawn,miss:FL.miss,hw:Math.atan(0.31/FL.D),to});
+  FL.tgt=null;flk.visible=plat.visible=false;FL.k++;
+  if(FL.k>=FL.n)endItem();else FL.nextAt=now+rand(250,600);
+}
+
+function buildSeq(){
+  const cfg=LV[S.mode]||LV.precise,base=S.mode==='refine'&&S.center?S.center:S.sens,L=shuffle(['A','B','C','D','E']);
+  const lv=cfg.m.map((m,k)=>({m,label:L[k],sens:base*m})),order=shuffle(lv.slice());
+  const seq=[{warm:true,m:1,label:'',sens:S.sens,pass:0}];
+  order.forEach(l=>seq.push({...l,pass:1}));
+  if(cfg.p>1){const rev=order.slice().reverse();rev.push(rev.shift());rev.forEach(l=>seq.push({...l,pass:2}))}
+  return {seq,base};
+}
+function showCard(t,x,btn){$('cT').textContent=t;$('cX').textContent=x;$('cGo').textContent=btn;$('cErr').textContent='';$('cFs').classList.toggle('hide',!!document.fullscreenElement||!document.documentElement.requestFullscreen);$('card').classList.remove('hide');setTimeout(()=>$('cGo').focus(),0)}
+function hideCard(){$('card').classList.add('hide')}
+function idleShow(v){idle.forEach(d=>d.visible=v)}
+function startRun(){
+  if(!R)return;readInputs();
+  if(!(S.dpi>=100&&S.sens>0)){$('modeNote').textContent='Renseigne ton DPI et ta sens Apex actuelle.';return}
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
+  const b=buildSeq();Object.assign(G,{seq:b.seq,base:b.base,i:0,blocks:[],A:null,fpsAll:[]});
+  idleShow(false);$('setup').classList.add('hide');$('res').classList.add('hide');
+  if($('iFs').checked&&!document.fullscreenElement&&document.documentElement.requestFullscreen){const p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})}
+  G.phase='wait';trackReset();trk.position.set(0,0,-TR.D);trk.visible=true;flk.visible=plat.visible=false;yaw=0;pitch=0;
+  const n=b.seq.length-1;
+  showCard('Prêt ?',`Échauffement à ta sens, puis ${n} blocs (environ ${S.mode==='quick'?3:6} minutes). Chaque bloc : 15 s de tracking puis 10 flicks. Les sensibilités sont cachées derrière des lettres pour que tu ne sois pas influencé. Clic gauche pour tirer, Échap pour faire une pause.`,'Clique pour commencer');
+}
+function beginItem(){
+  const it=G.seq[G.i];rpc=YAW*it.sens*D2R*S.calib;yaw=0;pitch=0;
+  G.cur={it,tr:{s:[],rev:[]},fl:[]};G.fN=0;G.fT=0;
+  $('hB').textContent=it.warm?'Échauffement':`Bloc ${G.i}/${G.seq.length-1}`;
+  $('hS').textContent=it.warm?'Ta sens':'Sens '+it.label;
+  trackReset();trk.position.set(0,0,-TR.D);trk.visible=true;flk.visible=plat.visible=false;
+  count('track',(it.warm?'Échauffement':'Nouvelle sens : '+it.label)+' · garde le viseur sur le mannequin',3);
+}
+function count(next,sub,sec){G.phase='count';G.next=next;G.cEnd=performance.now()+sec*1000;$('sub').textContent=sub;$('hT').textContent=next==='track'?'Tracking':'Flicks';$('hC').textContent='';$('bar').style.width='0'}
+function startSeg(kind,now){
+  $('big').textContent='';$('sub').textContent='';G.t0=now;
+  if(kind==='track'){G.phase='track';G.dur=(G.cur.it.warm?12:TRACK_S)}
+  else{G.phase='flick';FL={k:0,n:G.cur.it.warm?5:FLICKS,tgt:null,nextAt:now+350}}
+}
+function endItem(){
+  const it=G.cur.it,fps=G.fT>0?G.fN/G.fT:0;G.fpsAll.push(fps);
+  if(!it.warm)G.blocks.push({m:it.m,label:it.label,sens:it.sens,pass:it.pass,track:trackMetrics(G.cur.tr),flick:flickBlock(G.cur.fl),fps});
+  G.i++;if(G.i>=G.seq.length)finishRun();else beginItem();
+}
+function finishRun(){
+  G.phase='done';G.dirty=true;
+  if(document.pointerLockElement)document.exitPointerLock();
+  if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+  $('hud').classList.add('hide');trk.visible=flk.visible=plat.visible=false;
+  const A=analyze(G.blocks,G.base,S.sens);
+  G.meta={dpi:S.dpi,sens:S.sens,fov:S.fov,mode:S.mode,calib:S.calib,raw,fps:mean(G.fpsAll.filter(f=>f>0)),date:new Date().toISOString()};
+  A.meta=G.meta;G.A=A;
+  if(!A.error){S.center=A.sens;saveS();modeOpts()}
+  showResults(A);saveSession(A);
+}
+function quit(){
+  G.phase='idle';if(document.pointerLockElement)document.exitPointerLock();
+  hideCard();$('hud').classList.add('hide');$('res').classList.add('hide');trk.visible=flk.visible=plat.visible=false;idleShow(true);$('setup').classList.remove('hide');
+}
+
+document.addEventListener('pointerlockchange',()=>{
+  locked=document.pointerLockElement===cv;
+  if(locked){skip=1;showRaw();
+    if(G.phase==='wait'||G.phase==='paused'){hideCard();$('hud').classList.remove('hide');beginItem()}
+    else if(G.phase==='calArm'){G.phase='cal';CAL.sum=0;$('calMsg').textContent=`Déplace la souris de ${CAL.cm} cm vers la droite le long de la règle, puis clique.`}
+  }else{
+    if(['count','track','flick'].includes(G.phase)){G.phase='paused';trk.visible=true;flk.visible=plat.visible=false;$('big').textContent='';$('sub').textContent='';showCard('Pause','Le bloc en cours recommencera depuis le début, à la même sensibilité.','Reprendre')}
+    else if(G.phase==='cal'||G.phase==='calArm'){G.phase='idle'}
+  }
+});
+document.addEventListener('pointerlockerror',()=>{$('cErr').textContent="Le navigateur a refusé de verrouiller la souris. Attends une seconde et réessaie.";if(G.phase==='calArm'){G.phase='idle';$('calMsg').textContent="Verrouillage refusé, réessaie dans une seconde."}});
+document.addEventListener('mousemove',e=>{
+  if(!locked)return;if(skip>0){skip--;return}
+  if(G.phase==='cal'){CAL.sum+=e.movementX;return}
+  yaw-=e.movementX*rpc;pitch=clamp(pitch-e.movementY*rpc,-1.5,1.5);
+  if(G.phase==='flick'&&FL.tgt)FL.path.push([performance.now()-FL.spawn,yaw,pitch]);
+});
+document.addEventListener('mousedown',e=>{
+  if(!locked||e.button!==0)return;
+  if(G.phase==='cal'){calStop();return}
+  if(G.phase!=='flick'||!FL.tgt)return;
+  const now=performance.now();
+  if(hits(FL.tgt.x,FL.tgt.y,FL.tgt.z,EYE,dir(yaw,pitch))){beep(1250,.06,.05);hitmark();flickDone(now,false)}
+  else{FL.miss++;beep(240,.05,.025)}
+});
+
+const CAL={list:[],sum:0,cm:15,ratio:null};
+function calStop(){
+  const c=Math.abs(CAL.sum);G.phase='idle';if(document.pointerLockElement)document.exitPointerLock();
+  if(c<50){$('calMsg').textContent='Mouvement trop faible. Recommence en déplaçant bien la souris jusqu\'au repère.';return}
+  CAL.list.push(c/(CAL.cm/2.54));const cpi=mean(CAL.list),r=cpi/S.dpi;CAL.ratio=r;
+  const sug=Math.abs(r-1)<0.1?1:1/r;CAL.sug=sug;
+  $('calOut').textContent=`Mesure ${CAL.list.length} : le navigateur voit ${Math.round(cpi)} points par pouce pour ${S.dpi} DPI déclarés.`;
+  $('calMsg').textContent=sug===1?'Écart sous 10 % : normal (précision de la règle et du capteur). Aucune correction nécessaire.':`Écart de ${nf(Math.abs(r-1)*100,0)} % : probablement la mise à l'échelle de Windows. Fais 2 ou 3 mesures puis applique la correction ×${nf(sug,2)}.`;
+  $('calApply').disabled=false;
+}
+$('calGo').onclick=async()=>{readInputs();CAL.cm=Math.max(3,parseFloat($('calCm').value)||15);G.phase='calArm';const ok=await lock();if(!ok){G.phase='idle';$('calMsg').textContent="Le verrouillage de la souris est bloqué ici."}};
+$('calApply').onclick=()=>{S.calib=CAL.sug||1;saveS();$('calMsg').textContent=S.calib===1?'Aucune correction appliquée.':`Correction ×${nf(S.calib,2)} appliquée à tous les tests.`};
+$('calReset').onclick=()=>{S.calib=1;CAL.list=[];saveS();$('calOut').textContent='';$('calMsg').textContent='Correction remise à 1.';$('calApply').disabled=true};
+$('cal').onclick=e=>e.stopPropagation();
+$('bCal').onclick=()=>{$('cal').classList.remove('hide');$('setup').classList.add('hide');$('calOut').textContent=S.calib!==1?`Correction actuelle : ×${nf(S.calib,2)}`:''};
+$('calX').onclick=()=>{$('cal').classList.add('hide');$('setup').classList.remove('hide')};
+
+$('cGo').onclick=async()=>{$('cErr').textContent='';const ok=await lock();if(!ok)$('cErr').textContent="Impossible de verrouiller la souris ici. Ouvre la page dans un onglet Chrome ou Edge à part."};
+$('cFs').onclick=()=>{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{});$('cFs').classList.add('hide')};
+$('cQ').onclick=quit;
+$('bGo').onclick=startRun;
+
+let last=performance.now(),fpsT=0,fpsN=0;
+function frame(now){
+  requestAnimationFrame(frame);if(!R)return;
+  const dt=Math.min(0.05,Math.max(0.0001,(now-last)/1000));last=now;
+  const P=G.phase;
+  if(P==='idle'||P==='cal'||P==='calArm'){
+    const t=now/1000;yaw=-0.32+0.16*Math.sin(t*0.12);pitch=-0.035;
+    idle.forEach((d,i)=>{d.position.set([4,9.5,15][i]+2.2*Math.sin(t*[1.1,0.8,1.4][i]+i*2),0,[-17,-28,-14][i])});
+  }else if(P==='count'){
+    const left=(G.cEnd-now)/1000;$('big').textContent=left>0?Math.ceil(left):'';
+    if(left<=0)startSeg(G.next,now);
+  }else if(P==='track'){
+    const el=(now-G.t0)/1000;trackStep(dt,el);trk.position.set(TR.x,TR.y,-TR.D);
+    const on=hits(TR.x,TR.y,-TR.D,EYE,dir(yaw,pitch));trk.userData.mat.emissive.setHex(on?0x6a1a08:0);
+    if(!G.cur.it.warm&&el>=ADAPT_S){const hd=Math.hypot(TR.x,TR.D),ty=Math.atan2(-TR.x,TR.D),tp=Math.atan2(TR.y+1.1-EYE[1],hd);
+      G.cur.tr.s.push([el,wrap(yaw-ty)/D2R,(pitch-tp)/D2R,ty/D2R,on?1:0,Math.atan(0.31/hd)/D2R])}
+    G.fN++;G.fT+=dt;$('hC').textContent=nf(Math.max(0,G.dur-el),1)+' s';$('bar').style.width=clamp(el/G.dur*100,0,100)+'%';
+    if(el>=G.dur){trk.visible=false;trk.userData.mat.emissive.setHex(0);count('flick',(G.cur.it.warm?'Échauffement':'Sens '+G.cur.it.label)+' · flicks : tue les mannequins qui apparaissent',1.5)}
+  }else if(P==='flick'){
+    if(!FL.tgt&&now>=FL.nextAt)spawn(now);
+    if(FL.tgt&&now-FL.spawn>4000)flickDone(now,true);
+    if(G.phase==='flick'){G.fN++;G.fT+=dt;$('hC').textContent=`Kills ${FL.k}/${FL.n}`;$('bar').style.width=(FL.k/FL.n*100)+'%'}
+  }else if(P==='done'){if(!G.dirty)return;G.dirty=false}
+  cam.rotation.set(pitch,yaw,0);R.render(scene,cam);
+  fpsT+=dt;fpsN++;if(fpsT>0.5){if(!$('hud').classList.contains('hide'))$('fps').textContent=Math.round(fpsN/fpsT)+' fps';fpsT=0;fpsN=0}
+}
+
+function readInputs(){
+  const d=parseFloat($('iDpi').value),s=parseFloat(String($('iSens').value).replace(',','.')),f=parseFloat($('iFov').value);
+  if(d>0)S.dpi=d;if(s>0)S.sens=s;if(f>=70&&f<=110)S.fov=f;S.mode=$('iMode').value;saveS();applyFov();calc();
+}
+function calc(){
+  $('cCm').textContent=S.dpi>0&&S.sens>0?nf(cm360(S.sens,S.dpi)):'–';$('cEd').textContent=Math.round(S.dpi*S.sens).toLocaleString('fr-FR');
+  const base=S.mode==='refine'&&S.center?S.center:S.sens,m=(LV[S.mode]||LV.precise).m;
+  $('modeNote').textContent=`Sensibilités testées : de ${sv(base*m[0])} à ${sv(base*m[m.length-1])}`+(S.mode==='refine'?` (autour de ton dernier résultat, ${sv(base)}).`:'.')+(S.calib!==1?` Correction de calibration ×${nf(S.calib,2)}.`:'');
+}
+function modeOpts(){const o=$('iMode').querySelector('[value=refine]');o.disabled=!S.center;if(!S.center&&S.mode==='refine'){S.mode='precise'}$('iMode').value=S.mode}
+['iDpi','iSens','iFov','iMode'].forEach(id=>$(id).addEventListener('input',readInputs));
+
+function bars(el,key,fmt,better){
+  const A=G.A,L=A.levels,vals=L.map(l=>l[key]).filter(v=>v!=null),mx=Math.max(...vals),mn=Math.min(...vals);
+  const near=L.reduce((a,l)=>Math.abs(Math.log(l.sens/A.sens))<Math.abs(Math.log(a.sens/A.sens))?l:a);
+  $(el).innerHTML=L.map(l=>{const v=l[key];if(v==null)return'';const w=better==='low'?(mn/v)*100:(v/mx)*100;
+    return `<div class="br${l===near?' best':''}"><span>${esc(sv(l.sens))} · ${esc(l.label)}</span><i style="width:${clamp(w,4,100).toFixed(1)}%"></i><span>${esc(fmt(v))}</span></div>`}).join('');
+}
+function drawChart(){
+  const A=G.A,svg=$('chart');if(!A||A.error||$('res').classList.contains('hide'))return;
+  const W=svg.clientWidth||720,H=320,pl=14,pr=14,pt=46,pb=52;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const xr=Math.log2(A.sens/A.base),xc=Math.log2(A.cur/A.base),xs=A.levels.map(l=>l.x).concat([xr]);
+  if(isFinite(xc)&&Math.abs(xc)<1.2)xs.push(xc);
+  const x0=Math.min(...xs)-0.07,x1=Math.max(...xs)+0.07,f=x=>A.fit?A.fit.a+A.fit.b*x+A.fit.c*x*x:0;
+  let ys=A.pts.map(p=>p.c);if(A.fit)for(let i=0;i<=40;i++)ys.push(f(x0+(x1-x0)*i/40));
+  const y0=Math.min(...ys)-0.2,y1=Math.max(...ys)+0.2;
+  const X=x=>pl+(x-x0)/(x1-x0)*(W-pl-pr),Y=y=>pt+(1-(y-y0)/(y1-y0))*(H-pt-pb);
+  let h=`<rect x="${pl}" y="${pt}" width="${W-pl-pr}" height="${H-pt-pb}" fill="#181b20"/>`;
+  if(A.zone){const a=X(Math.log2(A.zone[0]/A.base)),b=X(Math.log2(A.zone[1]/A.base));h+=`<rect x="${a}" y="${pt}" width="${Math.max(2,b-a)}" height="${H-pt-pb}" fill="rgba(98,196,142,.16)"/>`}
+  if(A.fit){let d='';for(let i=0;i<=80;i++){const x=x0+(x1-x0)*i/80;d+=(i?'L':'M')+X(x).toFixed(1)+' '+Y(f(x)).toFixed(1)}h+=`<path d="${d}" fill="none" stroke="#86aecb" stroke-width="2.5"/>`}
+  A.pts.forEach(p=>h+=`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.c).toFixed(1)}" r="4" fill="#a0a7b1" opacity=".55"/>`);
+  A.levels.forEach(l=>{h+=`<circle cx="${X(l.x).toFixed(1)}" cy="${Y(l.c).toFixed(1)}" r="7" fill="#f2efe9"/><text x="${X(l.x).toFixed(1)}" y="${H-28}" text-anchor="middle" fill="#d3d6db" font-size="14">${esc(sv(l.sens))}</text><text x="${X(l.x).toFixed(1)}" y="${H-10}" text-anchor="middle" fill="#7c838d" font-size="12">sens ${esc(l.label)}</text>`});
+  const R2=xr>=xc;
+  if(isFinite(xc)&&xc>=x0&&xc<=x1)h+=`<line x1="${X(xc)}" x2="${X(xc)}" y1="${pt}" y2="${H-pb}" stroke="#a0a7b1" stroke-dasharray="4 4"/><text x="${X(xc)+(R2?-6:6)}" y="${pt-8}" text-anchor="${R2?'end':'start'}" fill="#a0a7b1" font-size="14">actuelle ${esc(sv(A.cur))}</text>`;
+  h+=`<line x1="${X(xr)}" x2="${X(xr)}" y1="${pt-22}" y2="${H-pb}" stroke="#e8412c" stroke-width="2.5"/><text x="${X(xr)+(R2?6:-6)}" y="${pt-26}" text-anchor="${R2?'start':'end'}" fill="#ff6a55" font-size="15" font-weight="600">conseillée ${esc(sv(A.sens))}</text>`;
+  svg.innerHTML=h;
+}
+const chartRO=new ResizeObserver(drawChart);chartRO.observe($('chart'));
+function showResults(A){
+  $('setup').classList.add('hide');$('cal').classList.add('hide');$('res').classList.remove('hide');$('res').scrollTop=0;
+  if(A.error){$('rSens').textContent='?';$('rLbl').textContent='Résultat indisponible';$('rLine').textContent=A.error;$('rConf').textContent='';$('rRound').textContent='';['bAdopt','bRef','bCopy'].forEach(i=>$(i).classList.add('hide'));$('chart').innerHTML='';$('barsT').innerHTML='';$('barsF').innerHTML='';$('diag').innerHTML='';$('cBox').classList.add('hide');return}
+  ['bAdopt','bRef','bCopy'].forEach(i=>$(i).classList.remove('hide'));$('rLbl').textContent='à mettre dans Apex · Sensibilité de la souris';
+  const m=A.meta||{},dpi=m.dpi||S.dpi,d=(A.sens/A.cur-1)*100;
+  $('rKick').textContent=`Résultat du test · mode ${({quick:'rapide',precise:'précis',refine:'affiner'})[m.mode]||''} · ${m.date?new Date(m.date).toLocaleDateString('fr-FR',{day:'numeric',month:'long'}):''}`;
+  $('rSens').textContent=sv(A.sens);
+  $('rLine').textContent=`${nf(cm360(A.sens,dpi))} cm/360 · eDPI ${Math.round(A.sens*dpi).toLocaleString('fr-FR')} · ${Math.abs(d)<0.5?'identique à':(d>0?'+':'−')+nf(Math.abs(d),0)+' % par rapport à'} ta sens actuelle (${sv(A.cur)})`;
+  $('rConf').innerHTML=`Confiance <b>${esc(A.conf)}</b>`+(A.zone?` · zone confortable de <b>${esc(sv(A.zone[0]))}</b> à <b>${esc(sv(A.zone[1]))}</b>`:'');
+  $('rRound').textContent=`Arrondi à une décimale : ${A.sens.toFixed(1)}. Garde tes multiplicateurs ADS à 1.0 pour commencer.`;
+  $('bRef').textContent=`Affiner autour de ${sv(A.sens)}`;$('bAdopt').textContent=Math.abs(A.sens-S.sens)<0.005?'Déjà ma sens actuelle':"Je l'ai mise dans Apex";$('bAdopt').disabled=Math.abs(A.sens-S.sens)<0.005;
+  bars('barsT','on',v=>nf(v*100,0)+' %','high');bars('barsF','mt',v=>nf(v,2)+' s','low');
+  $('diag').innerHTML=diagnose(A,m).map(t=>`<li>${esc(t)}</li>`).join('');
+  const pct=v=>v==null?'–':nf(v*100,0)+' %';
+  $('tbl').tBodies[0].innerHTML=A.levels.map(l=>`<tr><td>${esc(sv(l.sens))} (${esc(l.label)})</td><td>${pct(l.on)}</td><td>${l.err==null?'–':nf(l.err,2)+'°'}</td><td>${l.lead==null?'–':(l.lead>0?'+':'')+nf(l.lead,2)+'°'}</td><td>${l.jit==null?'–':nf(l.jit,1)+'°/s'}</td><td>${l.mt==null?'–':nf(l.mt,2)+' s'}</td><td>${pct(l.acc)}</td><td>${pct(l.over)}</td><td>${pct(l.under)}</td></tr>`).join('');
+  $('cBox').classList.toggle('hide',!sample);
+  if(G.cOutFor!==m.date){$('cOut').textContent="Claude peut lire tous tes chiffres et te dire quoi en retenir : la valeur à garder, ce qui cloche dans ton aim, et la suite.";$('bClaude').disabled=false}
+  requestAnimationFrame(drawChart);
+}
+function summary(A){
+  const m=A.meta||{};
+  return {reglages:{dpi:m.dpi,sens_apex_actuelle:m.sens,fov_apex:m.fov,mode:m.mode,raw_input:m.raw,fps_moyen:Math.round(m.fps||0),correction_calibration:m.calib},
+    recommandation:{sens:rd(A.sens,2),cm_par_360:rd(cm360(A.sens,m.dpi||S.dpi),1),confiance:A.conf,r2_courbe:rd(A.r2,2),optimum_en_bord_de_plage:A.edge,zone_confortable:A.zone?A.zone.map(v=>rd(v,2)):null,pic_tracking:rd(A.trackPeak,2),pic_flicks:rd(A.flickPeak,2)},
+    niveaux:A.levels.map(l=>({sens:rd(l.sens,2),blocs:l.n,score_combine:rd(l.c,2),tracking_pct_sur_cible:rd(l.on*100,1),erreur_moy_deg:rd(l.err,2),avance_retard_deg:rd(l.lead,2),tremblement_deg_s:rd(l.jit,1),recup_apres_changement_dir_s:rd(l.rec,2),overshoot_changement_dir_deg:rd(l.ovr,2),flick_temps_mvt_s:rd(l.mt,2),flick_precision_pct:rd(l.acc*100,0),flick_gain:rd(l.gain,2),flick_overshoot_pct:rd(l.over*100,0),flick_undershoot_pct:rd(l.under*100,0),flick_corrections:rd(l.corr,2)}))};
+}
+$('bCopy').onclick=async()=>{const t='Résultats Sens Lab (Apex) :\n'+JSON.stringify(summary(G.A),null,1);try{await navigator.clipboard.writeText(t);$('copyMsg').textContent='Copié. Colle-le dans ta conversation avec Claude pour en discuter.'}catch(e){$('copyMsg').textContent='Copie refusée par le navigateur.'}};
+$('bNew').onclick=()=>{$('res').classList.add('hide');G.phase='idle';idleShow(true);$('setup').classList.remove('hide');calc()};
+$('bRef').onclick=()=>{S.center=G.A.sens;S.mode='refine';saveS();modeOpts();calc();startRun()};
+$('bAdopt').onclick=()=>{S.sens=+sv(G.A.sens);S.center=S.sens;saveS();$('iSens').value=S.sens;calc();$('bAdopt').textContent='Sens actuelle mise à jour';$('bAdopt').disabled=true};
+$('bClaude').onclick=async()=>{
+  if(!sample||!G.A)return;const b=$('bClaude');b.disabled=true;$('cOut').textContent='Claude lit tes résultats…';G.cOutFor=(G.A.meta||{}).date;
+  const prompt=`Tu es un coach d'aim pour Apex Legends. Un joueur vient de faire un test de sensibilité dans un aim trainer 3D qui reproduit la formule d'Apex (0,022° par count × sensibilité, FOV Apex). Cinq sensibilités ont été testées à l'aveugle et dans un ordre aléatoire : 15 s de tracking d'un mannequin qui strafe (ADAD, sauts, distance 9 à 21 m), puis 10 flicks sur des mannequins qui apparaissent. Le score combiné pèse 60 % tracking et 40 % flicks ; une parabole a été ajustée sur les blocs pour proposer une valeur.
+
+Glossaire : avance_retard_deg > 0 = le viseur passe devant la cible, < 0 = il traîne derrière. tremblement_deg_s = agitation haute fréquence du viseur (monte avec la sens). flick_gain = où s'arrête le premier geste du flick (1 = pile sur la cible, > 1 overshoot, < 1 undershoot). flick_temps_mvt_s = temps entre le début du geste et le kill.
+
+Résultats (JSON) :
+${JSON.stringify(summary(G.A))}
+
+Réponds en français, en tutoyant, comme un coach direct et bienveillant. 170 mots maximum, en texte brut sans markdown (pas de titres, pas de gras, pas de listes à puces, pas de tableau), en 3 courts paragraphes :
+1) La valeur à mettre dans Apex (Sensibilité de la souris) : confirme ou ajuste légèrement la proposition, en t'appuyant sur 2 chiffres précis.
+2) Ce que ses données révèlent sur son aim (1 ou 2 observations concrètes) et un exercice pour progresser.
+3) La suite : ADS (multiplicateurs à 1.0 au départ), temps d'adaptation, et s'il faut relancer le mode Affiner (surtout si la confiance est faible ou l'optimum en bord de plage).`;
+  try{const r=await sample(prompt,{modelTier:'default',onText:({text})=>{$('cOut').textContent=text}});if(r&&r.text)$('cOut').textContent=r.text}
+  catch(e){const c=e&&e.code;$('cOut').textContent=c==='rate_limited'?'Claude est très sollicité, réessaie dans un moment.':c==='not_granted'?"L'accès à Claude n'a pas été autorisé pour cette page.":'Claude n\'a pas pu répondre cette fois. Tu peux copier les résultats et les coller dans le chat.';if(c==='not_granted')$('cBox').classList.add('hide')}
+  b.disabled=false;b.textContent='Redemander';
+};
+
+async function use(n){for(let i=0;i<40&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));try{return window.claude&&window.claude.use?await window.claude.use(n):null}catch(e){return null}}
+async function saveSession(A){
+  if(!db||A.error)return;
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),s=summary(A);
+  try{await db.doc('sessions/'+id).set({date:A.meta.date,mode:A.meta.mode,dpi:A.meta.dpi,sens:A.meta.sens,fov:A.meta.fov,calib:A.meta.calib,raw:A.meta.raw,fps:Math.round(A.meta.fps||0),rec:rd(A.sens,2),conf:A.conf,edge:A.edge,zone:s.recommandation.zone_confortable,trackPeak:s.recommandation.pic_tracking,flickPeak:s.recommandation.pic_flicks,levels:s.niveaux});loadHist()}catch(e){}
+}
+async function loadHist(){
+  if(!db)return;let done=false;const tm=setTimeout(()=>{if(!done)$('hist').classList.add('hide')},10000);
+  try{const snap=await db.collection('sessions').orderBy('date','desc').limit(6).get();done=true;clearTimeout(tm);
+    const rows=snap.docs.map(d=>d.data()).filter(r=>r&&r.rec);if(!rows.length){$('hist').classList.add('hide');return}
+    $('histList').innerHTML=rows.map(r=>`<li><b>${esc(sv(r.rec))}</b>${esc(new Date(r.date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))} · avant ${esc(sv(r.sens))} · confiance ${esc(r.conf)}</li>`).join('');$('hist').classList.remove('hide');
+  }catch(e){done=true;clearTimeout(tm)}
+}
+
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle='#14161a';x.beginPath();if(x.roundRect)x.roundRect(8,8,240,240,54);else x.rect(8,8,240,240);x.fill();
+  x.strokeStyle='#e8412c';x.lineWidth=18;x.beginPath();x.arc(128,128,72,0,Math.PI*2);x.stroke();
+  x.strokeStyle='#f2efe9';x.lineWidth=14;x.lineCap='round';
+  [[128,36,128,82],[128,174,128,220],[36,128,82,128],[174,128,220,128]].forEach(([a,b,c2,d])=>{x.beginPath();x.moveTo(a,b);x.lineTo(c2,d);x.stroke()});
+  x.fillStyle='#f2efe9';x.beginPath();x.arc(128,128,11,0,Math.PI*2);x.fill();return c.toDataURL('image/png')}
+function offerInstall(dk,st){
+  const b=$('bInst'),row=b;
+  if(st==='available'){b.textContent='Installer sur le bureau';row.classList.remove('hide');b.onclick=()=>dk.install.request().then(r=>{if(r==='installed')offerInstall(dk,'installed')}).catch(()=>{})}
+  else if(st==='installed'&&dk.install.open){b.textContent="Ouvrir l'appli Sens Lab";row.classList.remove('hide');b.onclick=()=>dk.install.open().catch(()=>{})}
+  else row.classList.add('hide');
+}
+function start(d){
+  if(d&&d.S)Object.assign(S,d.S);
+  $('iDpi').value=S.dpi;$('iSens').value=S.sens;$('iFov').value=S.fov;modeOpts();calc();size();
+  if(d&&d.A&&d.A.levels){G.A=d.A;G.phase='done';idleShow(false);showResults(d.A)}
+  requestAnimationFrame(frame);
+  window.claude?.hot?.snapshot?.(()=>({S,A:G.A}));
+  use('db').then(x=>{db=x;loadHist()});
+  use('sample').then(x=>{sample=x;if(G.A&&!G.A.error)$('cBox').classList.toggle('hide',!sample)});
+  use('desktop').then(async dk=>{
+    if(!dk)return;
+    if(dk.app&&dk.app.dock){dk.app.dock.setIcon(drawIcon()).catch(()=>{});return}
+    let st='unavailable';try{st=await dk.install.state()}catch(e){}
+    offerInstall(dk,st);
+  });
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
